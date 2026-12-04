@@ -9,7 +9,7 @@
     "sequelize": "^6.37.5"
   },
   "overrides": {
-    "tar": "^7.5.22"
+    "tar": "^8.1.2"
   },
   "scripts": {
     "test": "node --test"
