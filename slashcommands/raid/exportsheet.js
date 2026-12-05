@@ -7,21 +7,30 @@ let commandData = new SlashCommandBuilder()
 exports.data = commandData;
 
 exports.run = async (client, interaction) => {
-	interaction.deferReply();
     // Check permissions on the category
 	if (!client.permission.manageChannel(interaction.member, interaction.channel)) {
 		return interaction.reply({content: 'Unable to complete command -- you do not have permission to manage this channel.', ephemeral: true});
-	}	
+	}
+	await interaction.deferReply();
 
 	let sheetID = await client.customOptions.get(client, interaction.guild, 'sheet');
 	if (sheetID) {
-		sheedID = sheetID.trim();
+		sheetID = sheetID.trim();
 	}
 	
+	if (!sheetID) {
+		return interaction.editReply('No spreadsheet is configured for this server (set the "sheet" option).');
+	}
+
 	let { GoogleSpreadsheet } = require('google-spreadsheet');
-	let doc = new GoogleSpreadsheet(sheetID);
+	let { JWT } = require('google-auth-library');
 	var creds = require("../../google.json");
-	await doc.useServiceAccountAuth(creds);
+	let auth = new JWT({
+		email: creds.client_email,
+		key: creds.private_key,
+		scopes: ['https://www.googleapis.com/auth/spreadsheets']
+	});
+	let doc = new GoogleSpreadsheet(sheetID, auth);
 	await doc.loadInfo();
 	let raid = await client.raid.get(client, interaction.channel);
 
@@ -74,7 +83,7 @@ exports.run = async (client, interaction) => {
 		}
 	});
 
-	setCells(cellData);
+	await setCells(cellData);
 
 	let reserves = await client.reserves.byRaid(client, raid);
 	await exportReserves(reserves);

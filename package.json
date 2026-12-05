@@ -3,6 +3,7 @@
     "@discordjs/opus": "^0.10.0",
     "@discordjs/voice": "^0.19.2",
     "discord.js": "^14.28.1",
+    "google-auth-library": "^10.9.1",
     "google-spreadsheet": "5.0.1",
     "mariadb": "3.4.8",
     "node-fetch": "^2.6.1",
