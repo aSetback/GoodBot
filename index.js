@@ -152,6 +152,7 @@ client.on('ready', () => {
   client.setup.run(client);
   client.watch.run(client);
   client.internalApi.run(client);
+  client.relay.run(client);
 });
 
 client.login(client.config.token);
