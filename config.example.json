@@ -8,7 +8,8 @@
 	"relay": {
 		"token": "",
 		"channels": [],
-		"logMessages": true
+		"logMessages": true,
+		"wavUserId": ""
 	},
 	"googleProjectId": "api-project-483394155093",
 	"db": {

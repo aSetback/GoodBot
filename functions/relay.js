@@ -101,5 +101,6 @@ module.exports = {
     run,
     parse,
     recent: () => recent.slice(),
+    client: () => relayClient,
     listeners: [],
 };
