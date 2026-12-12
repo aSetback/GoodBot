@@ -29,7 +29,9 @@ function parse(message) {
         if (embed.author?.name) return { name: embed.author.name, text };
     }
 
-    if (message.webhookId) {
+    // The WoW guild-chat integration posts as each player's own linked Discord
+    // account, so a human author already is the speaker: don't parse "Name:".
+    if (message.webhookId || !message.author.bot) {
         return { name: message.member?.displayName || message.author.username, text };
     }
 
