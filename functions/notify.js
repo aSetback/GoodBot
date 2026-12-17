@@ -1,17 +1,30 @@
 module.exports = {
     getUnsigned: async function(client, newRaid, oldRaid) {
         
-        // Set up vars
+        // A player is the same person across raids if they share a main (an alt
+        // and its main share the main's ID) or the characters have the same owner.
+        // (Comparing mainIDs directly matched every pair of characters without a
+        // main -- null == null -- and missed an alt on one raid vs. its main on the other.)
+        let mainKey = (signup) => signup.character ? String(signup.character.mainID || signup.character.id) : 'player:' + signup.player.toLowerCase();
+        let ownerKey = (signup) => signup.character && signup.character.memberID ? String(signup.character.memberID) : null;
+
+        let signedMains = new Set(newRaid.signups.map(mainKey));
+        let signedOwners = new Set(newRaid.signups.map(ownerKey).filter(owner => owner));
+
         let unsigned = [];
-
-        // Filter if necessary
-        let signups = oldRaid.signups;
-
-        // Loop through and check if each player is signed up
-        signups.forEach((signup) => {
-            if (!newRaid.signups.find(s => s.character.mainID == signup.character.mainID || s.character.id == signup.character.id)) {
-                unsigned.push(signup.character.name);
+        let seen = new Set();
+        oldRaid.signups.forEach((signup) => {
+            let main = mainKey(signup);
+            let owner = ownerKey(signup);
+            if (signedMains.has(main) || (owner && signedOwners.has(owner))) {
+                return;
             }
+            let person = owner || main;
+            if (seen.has(person)) {
+                return;
+            }
+            seen.add(person);
+            unsigned.push(signup.character ? signup.character.name : signup.player);
         });
         return unsigned;
     },

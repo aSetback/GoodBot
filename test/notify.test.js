@@ -47,3 +47,24 @@ test('reports characters it cannot match', async () => {
     const text = await notify.makeList(client, guild, ['Someone']);
     assert.match(text, /Could not find: Someone/);
 });
+
+const char = (id, name, mainID = null, memberID = null) => ({ id, name, mainID, memberID });
+const raidOf = (...signups) => ({ signups: signups.map(character => ({ player: character.name, character })) });
+
+test('unsigned lists players without a main who have not signed up', async () => {
+    const oldRaid = raidOf(char(1, 'Thaco'), char(2, 'Soulsuck'), char(3, 'Senjua'));
+    const newRaid = raidOf(char(3, 'Senjua'), char(9, 'Someone Else'));
+    assert.deepEqual(await notify.getUnsigned({}, newRaid, oldRaid), ['Thaco', 'Soulsuck']);
+});
+
+test('unsigned treats an alt and its main as the same player', async () => {
+    const oldRaid = raidOf(char(11, 'Priestalt', 10), char(20, 'Mainguy'));
+    const newRaid = raidOf(char(10, 'Priestaros'), char(21, 'Altgal', 20));
+    assert.deepEqual(await notify.getUnsigned({}, newRaid, oldRaid), []);
+});
+
+test('unsigned treats characters with the same owner as the same player, once', async () => {
+    const oldRaid = raidOf(char(148288, 'Ravix Fourhorn', null, '233'), char(30, 'Twoalts', null, '555'), char(31, 'Twoalts Again', null, '555'));
+    const newRaid = raidOf(char(148435, 'Ravix', null, '233'));
+    assert.deepEqual(await notify.getUnsigned({}, newRaid, oldRaid), ['Twoalts']);
+});
