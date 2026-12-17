@@ -88,7 +88,9 @@ module.exports = {
 			'tofw': "Throne of the Four Winds",
 			'bh': "Baradin Hold",
 			'fl': "Firelands",
-			'ds': "Dragon Soul"
+			'ds': "Dragon Soul",
+			'bd': "The Barrow Deeps",
+			'hs': "Hyjal Summit"
 		}
 		if (raids[raid.raid.toLowerCase()]) {
 			instanceName = raids[raid.raid.toLowerCase()];

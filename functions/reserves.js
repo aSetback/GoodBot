@@ -99,14 +99,31 @@ module.exports = {
     
         return promise;
     },
-    likeSearch: (client, raid, item) => {
-        let promise = new Promise((resolve, reject) => {
-            client.models.reserveItem.findAll({where: client.reserves.generateWhere(raid, item, true)}).then((items) => {
-                resolve(items);
-            });
-        });
-    
-        return promise;
+    likeSearch: async (client, raid, item) => {
+        let raidKeys = await client.reserves.itemRaidKeys(client, raid);
+        return client.models.reserveItem.findAll({where: client.reserves.generateWhere(raidKeys, item, true)});
+    },
+    // Raids that exist in more than one WoW version (eg. Onyxia in Classic and in WoW Forever)
+    // keep their WoW Forever items under a "WF-" prefix in reserve_items.  The server's
+    // expansion option (/wowversion) decides which set a raid channel reserves from.
+    foreverAliases: {
+        'ONYXIA': 'ONY',
+        'HYJAL': 'HS',
+        'MH': 'HS',
+        'BARROW': 'BD',
+        'BARROWDEEPS': 'BD'
+    },
+    foreverRaidKey: (part) => {
+        let key = part.toUpperCase().replace(/[\s']/g, '');
+        return 'WF-' + (module.exports.foreverAliases[key] || key);
+    },
+    itemRaidKeys: async (client, raid) => {
+        let parts = raid.raid.split('+').map(part => part.trim()).filter(part => part.length);
+        let version = await client.customOptions.get(client, raid.guildID, 'expansion');
+        if (version && version.toString().toLowerCase() == 'forever') {
+            parts = parts.map(part => module.exports.foreverRaidKey(part));
+        }
+        return parts;
     },
     findAltSignup: (client, raidID, alts) => {
         let promise = new Promise((resolve, reject) => {
@@ -129,8 +146,7 @@ module.exports = {
     
         return promise;
     },
-    generateWhere: (raid, item, like) => {
-        raidParts = raid.raid.split('+');
+    generateWhere: (raidParts, item, like) => {
         let raidSections = [];
         raidParts.forEach((part) => {
             if (like) {
@@ -145,13 +161,14 @@ module.exports = {
         };
         return returnObj;
     },
-    signupReserve: (client, signupID, raid, item, memberID) => {
+    signupReserve: async (client, signupID, raid, item, memberID) => {
+        let raidKeys = await client.reserves.itemRaidKeys(client, raid);
         let promise = new Promise((resolve, reject) => {
             let whereClause;
             if (Number.isInteger(item)) {
-                whereClause = {'id': item, 'raid': raid.raid};
+                whereClause = {'id': item, 'raid': {[Op.in]: raidKeys}};
             } else {
-                whereClause = client.reserves.generateWhere(raid, item, false);
+                whereClause = client.reserves.generateWhere(raidKeys, item, false);
             }
     
             client.models.reserveItem.findOne({ where: whereClause }).then(async (reserveItem) => {

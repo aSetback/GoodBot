@@ -48,7 +48,8 @@ module.exports = {
             'wod',
             'legion',
             'boa',
-            'sl'   
+            'sl',
+            'forever'
         ];
         let expacKey = await client.customOptions.get(client, guildID, 'expansion');
         if (!expacKey) {

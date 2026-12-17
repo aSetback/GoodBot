@@ -22,7 +22,12 @@ exports.run = async (client, interaction) => {
         return interaction.editReply({ content: 'No reservable items have been set up for **' + raid.raid.toUpperCase() + '** yet.' });
     }
 
-    let icon = 'https://goodbot.me/images/icons/' + raid.raid.toLowerCase().replace(/\s/g, "") + '.png';
+    let raidKeys = await client.reserves.itemRaidKeys(client, raid);
+    let itemUrl = raidKeys.some(key => key.startsWith('WF-'))
+        ? 'https://www.wowhead.com/forever/item='
+        : 'https://tbc.wowhead.com/item=';
+
+    let icon ='https://goodbot.me/images/icons/' + raid.raid.toLowerCase().replace(/\s/g, "") + '.png';
 
     let buildEmbed = () => new Discord.EmbedBuilder()
         .setTitle('Reservable items for ' + raid.raid.toUpperCase())
@@ -35,7 +40,7 @@ exports.run = async (client, interaction) => {
     let fieldCount = 0;
 
     items.forEach(item => {
-        let line = '[' + item.name + '](https://tbc.wowhead.com/item=' + item.itemID + ')\n';
+        let line = '[' + item.name + '](' + itemUrl + item.itemID + ')\n';
         if (fieldValue.length + line.length > 1000) {
             embed.addFields({ name: 'Reservable Items', value: fieldValue });
             fieldValue = '';
