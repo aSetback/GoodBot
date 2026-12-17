@@ -40,10 +40,20 @@ module.exports = {
                     await guild.members.fetch({ query: main, limit: 10});
                     member = await client.notify.findUser(client, guild, main);
                 }
-                
+
+                // No Discord name matches the character (eg. character "Ravix" for member
+                // "Ravix Fourhorn") -- fall back to the Discord ID recorded on the character,
+                // as long as that person is still in this server.
+                if (!member && characterData && characterData.memberID) {
+                    member = await guild.members.fetch(String(characterData.memberID)).catch(() => null);
+                }
+
+                if (member) {
+                    memberID = member.id;
+                }
+
                 // Update the character model with the discord member ID for this user.
                 if (member && characterData) {
-                    memberID = member.id
                     client.models.character.update({ pingID: member.id }, {
                         where: {
                             id: characterData.id
