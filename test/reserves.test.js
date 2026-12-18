@@ -32,3 +32,24 @@ test('WoW Forever item files are tagged with their WF- raid key', () => {
         }
     }
 });
+
+test('Gargul export is base64(zlib(JSON)) in the softres.it "Gargul Export" shape', () => {
+    const zlib = require('node:zlib');
+    let exportString = reserves.gargulExport({ id: 'goodbot-42', url: 'https://discord.com/channels/1/2', createdAt: 1700000000 }, [
+        { player: 'setback', class: 'dk', itemID: '19019' },
+        { player: 'Setback', class: 'dk', itemID: '17076' },
+        { player: 'healz', class: 'Priest', itemID: '18814' },
+        { player: 'mystery', class: null, itemID: '17063' },
+        { player: 'noid', class: 'mage', itemID: null },
+    ]);
+    assert.match(exportString, /^[A-Za-z0-9+/]+=*$/);
+    assert.ok(!exportString.includes(','), 'a comma would make Gargul treat it as CSV');
+    let data = JSON.parse(zlib.inflateSync(Buffer.from(exportString, 'base64')).toString('utf8'));
+    assert.equal(data.metadata.id, 'goodbot-42');
+    assert.deepEqual(data.hardreserves, []);
+    assert.deepEqual(data.softreserves, [
+        { name: 'Setback', class: 'death knight', note: '', plusOnes: 0, items: [{ id: 19019 }, { id: 17076 }] },
+        { name: 'Healz', class: 'priest', note: '', plusOnes: 0, items: [{ id: 18814 }] },
+        { name: 'Mystery', class: 'priest', note: '', plusOnes: 0, items: [{ id: 17063 }] },
+    ]);
+});

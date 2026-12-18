@@ -213,6 +213,51 @@ module.exports = {
     
         return promise;
     },
+    // Gargul (WoW addon) soft-reserve import: base64(zlib(JSON)), the same format as softres.it's
+    // "Gargul Export" button.  Gargul looks classes up in lowercase by full name.
+    gargulClasses: {
+        'dk': 'death knight', 'deathknight': 'death knight', 'death knight': 'death knight',
+        'dh': 'demon hunter', 'demonhunter': 'demon hunter', 'demon hunter': 'demon hunter',
+        'druid': 'druid', 'hunter': 'hunter', 'mage': 'mage', 'paladin': 'paladin', 'priest': 'priest',
+        'rogue': 'rogue', 'shaman': 'shaman', 'warlock': 'warlock', 'warrior': 'warrior',
+        'evoker': 'evoker', 'monk': 'monk'
+    },
+    gargulClass: (className) => {
+        let key = (className || '').toString().toLowerCase().trim();
+        return module.exports.gargulClasses[key] || null;
+    },
+    // reserves: [{player, class, itemID}] -- one row per reserved item
+    gargulExport: (meta, reserves) => {
+        const zlib = require('zlib');
+        let byPlayer = {};
+        for (const reserve of reserves) {
+            let itemID = parseInt(reserve.itemID);
+            if (!itemID || itemID <= 0) {
+                continue;
+            }
+            let name = reserve.player.charAt(0).toUpperCase() + reserve.player.slice(1).toLowerCase();
+            if (!byPlayer[name]) {
+                // Gargul falls back to priest for an unknown class
+                byPlayer[name] = { name: name, class: module.exports.gargulClass(reserve.class) || 'priest', note: '', plusOnes: 0, items: [] };
+            }
+            byPlayer[name].items.push({ id: itemID });
+        }
+        let data = {
+            metadata: {
+                id: meta.id.toString(),
+                url: meta.url || '',
+                discordUrl: meta.url || '',
+                createdAt: meta.createdAt || Math.floor(Date.now() / 1000),
+                updatedAt: Math.floor(Date.now() / 1000),
+                raidStartsAt: meta.raidStartsAt || 0,
+                hidden: false
+            },
+            softreserves: Object.values(byPlayer),
+            // Gargul iterates this without a nil check, so it must be present
+            hardreserves: []
+        };
+        return zlib.deflateSync(Buffer.from(JSON.stringify(data), 'utf8')).toString('base64');
+    },
 	byRaid: async function(client, raid) {
         let promise = new Promise((resolve, reject) => {
 
