@@ -1,4 +1,3 @@
-const moment = require('moment');
 const Sequelize = require('sequelize');
 const Op = Sequelize.Op;
 
@@ -291,7 +290,7 @@ module.exports = {
                             'player': reserve.signup.player,
                             'item': reserve.item.name,
                             'itemID': reserve.item.id,
-                            'reserveTime': moment(reserve.updatedAt).utcOffset(-240).format('h:mm A, L')
+                            'reserveTime': client.timestamp.eastern(reserve.updatedAt)
                         });
                     }
                 });

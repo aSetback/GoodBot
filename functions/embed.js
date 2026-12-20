@@ -55,7 +55,7 @@ module.exports = {
 				client.buttons.maybe
 			);
 		if (raid.softreserve) {
-			client.buttons.reserves.setURL('https://goodbot.me/r/' + raid.id);
+			client.buttons.reserves.setURL(client.reserveLink.url(raid));
 			buttonRow.addComponents(client.buttons.reserves);
 		}
 		pinnedMsg.edit({ embeds: [embed], components: [buttonRow] });
@@ -373,10 +373,7 @@ module.exports = {
 		if (raid.softreserve) {
 			let softReserveText = "\nReserve Limit: " + ((raid.reserveLimit != null) ? raid.reserveLimit : "1") + "\n";
 			softReserveText += "To reserve an item, use the command `/reserve`\nTo view items eligible for reserving, use the command `/reserveitems`";
-			// Not real access control -- the website just declines to resolve
-			// a bare raid ID, so this deters casually paging through them.
-			let reserveToken = Buffer.from(raid.id + ':' + raid.memberID).toString('base64url');
-			softReserveText += "\nYou can also manage your soft reserve at: https://goodbot.me/r/" + reserveToken;
+			softReserveText += "\nYou can also manage your soft reserve at: " + client.reserveLink.url(raid);
 			embedFields.push({name: '**Soft Reserve**', value: softReserveText});
 		}
 

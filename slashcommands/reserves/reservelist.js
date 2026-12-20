@@ -1,5 +1,4 @@
 const { SlashCommandBuilder } = require('@discordjs/builders');
-const moment = require('moment');
 
 
 let commandData = new SlashCommandBuilder()
@@ -81,7 +80,7 @@ exports.run = async (client, interaction) => {
                     returnMessage += '\n';
                     returnMessage += ''.padEnd(120, '-') + '\n';
                 }
-                returnMessage += reserve.signup.player.padEnd(20) + reserve.item.name.padEnd(50) + moment(reserve.updatedAt).utcOffset(-240).format('h:mm A, L').padEnd(30);
+                returnMessage += reserve.signup.player.padEnd(20) + reserve.item.name.padEnd(50) + client.timestamp.eastern(reserve.updatedAt).padEnd(30);
                 if (type && type == 'history') {
                     if (reserveHistory[reserve.signup.player] && reserveHistory[reserve.signup.player][reserve.item.id]) {
                         returnMessage += reserveHistory[reserve.signup.player][reserve.item.id].count; 

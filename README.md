@@ -211,6 +211,10 @@
   Toggle soft reserve as the loot system for the current raid (reservable items are keyed off the raid type).
   Requires the Manage Channels permission on the channel.
 
+/raidlink <raid> [date] [name]
+  Create a soft reserve list on goodbot.me without making a raid channel, and post its link. Players open the link, add their character and pick an item.
+  Date is like `Dec-26` and defaults to today. Requires the Manage Channels permission on the channel.
+
 /reserve <item> [character]
   Reserve an item for the specified character in the current raid. Character defaults to your Discord nickname/username if omitted.
 
