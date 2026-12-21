@@ -2,7 +2,13 @@ const { SlashCommandBuilder } = require('@discordjs/builders');
 
 let commandData = new SlashCommandBuilder()
     .setName('invitemacro')
-    .setDescription('Get an invite macro DM.');
+    .setDescription('Get an invite macro DM.')
+    .addIntegerOption(option =>
+        option.setName('group')
+            .setDescription('Only players in this group (set on the website\'s Groups tab).')
+            .setMinValue(1)
+            .setMaxValue(20)
+            .setRequired(false));
     
 exports.data = commandData;
 
@@ -15,21 +21,21 @@ exports.run = async (client, interaction) => {
         return interaction.reply({content:'This must be used in a raid channel.', ephemeral: true});
     }
 
-    let list = raid.signups.filter(signup => signup.confirmed == 1);
-    let players = [];
-    list.forEach((signup) => {
-            players.push('"' + signup.player + '"');
-            if (players.length > 10) {
-                let playerString = players.join(", ");
-                let macroString = "```lua\n/run for key, member in pairs({" + playerString + "}) do InviteUnit(member) end```"
-                interaction.member.send(macroString);
-                players = [];
-            }
-    });
-    if (players.length) {
-        let playerString = players.join(", ");
-        let macroString = "```lua\n/run for key, member in pairs({" + playerString + "}) do InviteUnit(member) end```"
-        interaction.member.send(macroString);
+    let group = interaction.options.getInteger('group');
+    let list;
+    if (group) {
+        let ids = await client.raidGroups.groupSignupIDs(client, raid.id, group);
+        if (!ids) {
+            return interaction.reply({content: 'This raid has no group ' + group + '.', ephemeral: true});
+        }
+        list = raid.signups.filter(signup => signup.signup == 'yes' && ids.has(String(signup.id)));
+    } else {
+        list = raid.signups.filter(signup => signup.confirmed == 1);
+    }
+
+    let macros = client.raidGroups.inviteMacros(list.map(signup => signup.player));
+    for (const macro of macros) {
+        await interaction.member.send("```lua\n" + macro + "```");
     }
     return interaction.reply({content:'Invite macros sent.', ephemeral: true});
 }

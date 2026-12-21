@@ -151,6 +151,42 @@ function getClassRoleEmojis(client) {
   return result;
 }
 
+// Posts the raid's group split (website Groups tab -> raid_groups) to its
+// channel, one embed per group.
+async function postGroups(client, raidID) {
+  const raid = await client.models.raid.findByPk(raidID);
+  if (!raid || String(raid.channelID) === "0") {
+    throw new Error("This raid has no Discord channel.");
+  }
+  const rows = await client.models.raidGroup.findAll({ where: { raidID: raid.id } });
+  if (rows.length === 0) {
+    throw new Error("No one has been put in a group yet.");
+  }
+  const signups = await client.models.signup.findAll({
+    where: { id: rows.map((r) => r.signupID), raidID: raid.id, signup: "yes" },
+    include: [{ model: client.models.character, as: "character" }],
+  });
+  const groupBySignup = new Map(rows.map((r) => [String(r.signupID), r.groupNumber]));
+  const members = signups.map((s) => ({
+    name: (s.character && s.character.name) || s.player,
+    class: s.character ? s.character.class : null,
+    role: s.role || (s.character ? s.character.role : null),
+    group: groupBySignup.get(String(s.id)),
+  }));
+
+  const emojis = {};
+  for (const key of CLASS_ROLE_EMOJI_KEYS) {
+    const emoji = client.emojis.cache.find((e) => e.name === `GB${key}`);
+    if (emoji) emojis[key] = emoji.toString();
+  }
+
+  const channel = await client.channels.fetch(String(raid.channelID));
+  const messages = client.raidGroups.buildMessages(raid.name, raid.color || "#02a64f", members, emojis);
+  for (const embeds of messages) {
+    await channel.send({ embeds });
+  }
+}
+
 // Mirrors slashcommands/utility/archive.js.
 async function archiveRaid(client, channelID) {
   const channel = await client.channels.fetch(channelID);
@@ -201,6 +237,12 @@ module.exports = {
             return res.writeHead(400).end("channelID and previousChannelID are required");
           }
           await pingUnsigned(client, body.channelID, body.previousChannelID);
+          return res.writeHead(200).end("ok");
+        }
+
+        if (req.method === "POST" && req.url === "/raid/groups/post") {
+          if (!body.raidID) return res.writeHead(400).end("raidID is required");
+          await postGroups(client, body.raidID);
           return res.writeHead(200).end("ok");
         }
 
