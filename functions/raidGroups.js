@@ -24,6 +24,12 @@ function sortMembers(members) {
 // members: [{name, class, role, group}]; emojis: {warrior: '<:GBwarrior:1>', tank: ...}
 // Returns arrays of embed data, one array per message (Discord caps a
 // message at 10 embeds and 6000 characters across them).
+// Raw embed objects need the color as a number; raids store "#02a64f".
+function colorNumber(color) {
+    const hex = String(color || '').trim().replace(/^#/, '');
+    return /^[0-9a-f]{6}$/i.test(hex) ? parseInt(hex, 16) : 0x02a64f;
+}
+
 function buildMessages(raidName, color, members, emojis = {}) {
     const groupNumbers = [...new Set(members.map(m => m.group))].sort((a, b) => a - b);
     const embeds = groupNumbers.map((number) => {
@@ -40,7 +46,7 @@ function buildMessages(raidName, color, members, emojis = {}) {
         return {
             title: 'Group ' + number + ' (' + groupMembers.length + ')',
             description: lines.join('\n') || '-',
-            color: color,
+            color: colorNumber(color),
             footer: { text: POSITION_ORDER.map(p => POSITION_LETTER[p] + ' ' + counts[p]).join('  ·  ') },
         };
     });

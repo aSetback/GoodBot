@@ -24,6 +24,8 @@ test('buildMessages makes one embed per group, tanks first', () => {
     assert.equal(g1.author.name, 'Ony groups');
     assert.equal(g1.footer.text, 'T 1  ·  H 0  ·  M 0  ·  R 1');
     assert.equal(g2.title, 'Group 2 (1)');
+    assert.equal(g1.color, 0x02a64f);
+    assert.equal(raidGroups.buildMessages('x', 'bogus', members)[0][0].color, 0x02a64f);
 });
 
 test('buildMessages splits past Discord message limits', () => {
