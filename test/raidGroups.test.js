@@ -28,6 +28,15 @@ test('buildMessages makes one embed per group, tanks first', () => {
     assert.equal(raidGroups.buildMessages('x', 'bogus', members)[0][0].color, 0x02a64f);
 });
 
+test('buildMessages puts the bench last', () => {
+    const members = [
+        { name: 'Extra', class: 'rogue', role: 'dps', group: raidGroups.BENCH },
+        { name: 'Ravix', class: 'mage', role: 'caster', group: 2 },
+    ];
+    const titles = raidGroups.buildMessages('Ony', '#02a64f', members)[0].map(e => e.title);
+    assert.deepEqual(titles, ['Group 2 (1)', 'Bench (1)']);
+});
+
 test('buildMessages splits past Discord message limits', () => {
     const members = [];
     for (let g = 1; g <= 3; g++) {

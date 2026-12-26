@@ -3,6 +3,8 @@
 // healers, melee and ranged, each line the class + role emoji and the name.
 
 const POSITION_ORDER = ['tank', 'healer', 'melee', 'ranged'];
+// The bench is saved as this group number (same as the website's BENCH).
+const BENCH = 100;
 const POSITION_LETTER = { tank: 'T', healer: 'H', melee: 'M', ranged: 'R' };
 
 // GoodBot stores tank/healer/dps/caster; hunters are the ranged "dps".
@@ -44,7 +46,7 @@ function buildMessages(raidName, color, members, emojis = {}) {
             return icons + ' ' + m.name;
         });
         return {
-            title: 'Group ' + number + ' (' + groupMembers.length + ')',
+            title: (number === BENCH ? 'Bench' : 'Group ' + number) + ' (' + groupMembers.length + ')',
             description: lines.join('\n') || '-',
             color: colorNumber(color),
             footer: { text: POSITION_ORDER.map(p => POSITION_LETTER[p] + ' ' + counts[p]).join('  ·  ') },
@@ -95,4 +97,4 @@ async function groupSignupIDs(client, raidID, groupNumber) {
     return rows.length ? new Set(rows.map(r => String(r.signupID))) : null;
 }
 
-module.exports = { position, sortMembers, buildMessages, inviteMacros, groupSignupIDs };
+module.exports = { BENCH, position, sortMembers, buildMessages, inviteMacros, groupSignupIDs };
