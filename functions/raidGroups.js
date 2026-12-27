@@ -7,12 +7,14 @@ const POSITION_ORDER = ['tank', 'healer', 'melee', 'ranged'];
 const BENCH = 100;
 const POSITION_LETTER = { tank: 'T', healer: 'H', melee: 'M', ranged: 'R' };
 
-// GoodBot stores tank/healer/dps/caster; hunters are the ranged "dps".
+// GoodBot stores tank/healer/dps/caster. Hunters are the ranged "dps", and some
+// mages and warlocks are saved as "dps" too. Same as the website's groupSuggest.ts.
+const RANGED_CLASSES = ['hunter', 'mage', 'warlock'];
 function position(role, klass) {
     role = (role || '').toLowerCase();
     if (role === 'tank' || role === 'healer') return role;
     if (role === 'caster') return 'ranged';
-    return (klass || '').toLowerCase() === 'hunter' ? 'ranged' : 'melee';
+    return RANGED_CLASSES.includes((klass || '').toLowerCase()) ? 'ranged' : 'melee';
 }
 
 function sortMembers(members) {

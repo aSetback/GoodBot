@@ -75,7 +75,12 @@ module.exports = {
         let character = await client.models.character.findOne({ where: {id: characterId}});
         
         if (signup) {
-            client.models.signup.update({'player': character.name, 'characterID': character.id}, {
+            let record = {'player': character.name, 'characterID': character.id};
+            // A role picked for the previous character doesn't carry over
+            if (String(signup.characterID) !== String(character.id)) {
+                record.role = null;
+            }
+            client.models.signup.update(record, {
                 where: {
                     id: signup.id,                
                 }
@@ -87,7 +92,7 @@ module.exports = {
             });
         }
 
-        return interaction.reply({content: 'Your signup has been changed to ' + character.name + '.', ephemeral: true});
+        return interaction.reply({content: 'Your signup has been changed to ' + character.name + ' (' + character.role + ').  To play a different role, select it in the role menu.', ephemeral: true});
     },
     createRoleSelect: () => {        
         let roleSelect = new StringSelectMenuBuilder();
@@ -261,6 +266,11 @@ module.exports = {
             'guildID': raid.guildID,
             'memberID': userID
         };
+
+        // A role picked for another character doesn't carry over
+        if (signup && String(signup.characterID) !== String(character.id)) {
+            record.role = null;
+        }
 
         // if signup exists, modify existing signup, otherwise create a new signup
         if (signup) {

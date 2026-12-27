@@ -5,6 +5,8 @@ const raidGroups = require('../functions/raidGroups');
 test('position maps GoodBot roles to T/H/M/R', () => {
     assert.equal(raidGroups.position('tank', 'warrior'), 'tank');
     assert.equal(raidGroups.position('dps', 'hunter'), 'ranged');
+    assert.equal(raidGroups.position('dps', 'mage'), 'ranged');
+    assert.equal(raidGroups.position('dps', 'warlock'), 'ranged');
     assert.equal(raidGroups.position('dps', 'rogue'), 'melee');
     assert.equal(raidGroups.position('caster', 'mage'), 'ranged');
     assert.equal(raidGroups.position(null, null), 'melee');
