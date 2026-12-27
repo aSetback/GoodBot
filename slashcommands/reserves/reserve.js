@@ -29,7 +29,13 @@ exports.run = async (client, interaction) => {
         if (!args.character) {
             args.character = interaction.member.nickname ? interaction.member.nickname : interaction.user.username;
         }
-        reserveItem(client, interaction, args);
+        try {
+            await reserveItem(client, interaction, args);
+        } catch (error) {
+            // Without a reply, Discord shows "thinking..." until the interaction expires
+            console.error('/reserve failed for "' + args.reserve + '":', error);
+            await interaction.editReply({content: 'Something went wrong and your reserve was not confirmed. Please check /reservelist and try again.'});
+        }
 }
  
 async function reserveItem(client, interaction, args) {
@@ -38,13 +44,13 @@ async function reserveItem(client, interaction, args) {
 
     // Make sure this is actually a raid!
     if (!raid) {
-        interaction.editReply({content: 'This does not appear to be a raid channel, item reserve has failed.', ephemeral: true});
+        await interaction.editReply({content: 'This does not appear to be a raid channel, item reserve has failed.', ephemeral: true});
         return false;
     }
 
     let reserve = await client.reserves.reserveItem(client, raid, args.character, args.reserve, interaction.user.id);
     if (reserve.result == -1) {
-        interaction.editReply({content: reserve.message, ephemeral: false});
+        await interaction.editReply({content: reserve.message, ephemeral: false});
     } else {
         let reserveString = 'Reserve: "' + reserve.data.item + '" has been reserved for **' + reserve.data.name + '**.';
         let record = {
@@ -56,6 +62,6 @@ async function reserveItem(client, interaction, args) {
         client.log.write(client, interaction.member, interaction.channel, reserveString);
         await client.models.reserveLog.create(record);
         let reserveText = 'A soft reserve has been set on ' + reserve.data.item + ' for ' + client.general.ucfirst(reserve.data.name) + '.';
-        interaction.editReply({content: reserveText, ephemeral: true});
+        await interaction.editReply({content: reserveText, ephemeral: true});
     }
 }

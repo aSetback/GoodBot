@@ -4,6 +4,9 @@ const Op = Sequelize.Op;
 module.exports = {    
     reserveItem: async (client, raid, character, item, memberID) => {
     
+        // Phones type curly apostrophes, the item list has straight ones
+        item = item.replace(/[\u2018\u2019]/g, "'").trim();
+
         // Check if the first arg is a playername
         let player = character.toLowerCase();
     
@@ -13,9 +16,10 @@ module.exports = {
         // The user isn't signed up -- maybe they are trying to put in a reserve for an alt?
         if (!signup) {
             let main = await client.character.get(client, player, raid.guildID);
-            let alts = await client.character.getAlts(client, main);
-            signup = await client.reserves.findAltSignup(client, raid.id, alts);
-            player = signup.name;
+            if (main) {
+                let alts = await client.character.getAlts(client, main);
+                signup = await client.reserves.findAltSignup(client, raid.id, alts);
+            }
         }
 
         // No alts were found either .. bummer!
@@ -44,16 +48,6 @@ module.exports = {
             }
         }
     
-        // Our initial try failed, let's try looking it up on nexushub
-        if (!reserveMade) {
-            if (item.length > 2 && item.length < 100) {
-                let itemInfo = await client.nexushub.item(item);
-                if (itemInfo) {
-                    reserveMade = await client.reserves.signupReserve(client, signup.id, raid, itemInfo.name, memberID);
-                }
-            }
-        }
-    
         // That still isn't working.  Let's see if we can find this as a fragment?
         if (!reserveMade) {
             let likeItem = await client.reserves.likeSearch(client, raid, item);
@@ -70,16 +64,25 @@ module.exports = {
                     possibleItems.push(likeItem[key].name);
                 }
 
-                return {result: -1, message: "I found " + possibleItems.length + " items that matched `" + item + "`:\n" + possibleItems.join("\n") + "\nPlease re-enter your reserve using the full item name!"};
+                // Discord rejects messages over 2000 characters
+                let shownItems = possibleItems.slice(0, 25);
+                if (possibleItems.length > shownItems.length) {
+                    shownItems.push('... and ' + (possibleItems.length - shownItems.length) + ' more');
+                }
+
+                return {result: -1, message: "I found " + possibleItems.length + " items that matched `" + item.slice(0, 100) + "`:\n" + shownItems.join("\n") + "\nPlease re-enter your reserve using the full item name!"};
             }
         }
         
         if (!reserveMade) {
             // We failed :(
-            return {result: -1, message: "I'm sorry, I was unable to find **" + item + "** in the list of available items for **" + raid.raid.toUpperCase() + "**."};
+            return {result: -1, message: "I'm sorry, I was unable to find **" + item.slice(0, 100) + "** in the list of available items for **" + raid.raid.toUpperCase() + "**."};
         } else {
             // Return the reserve!
-            reserve = await client.models.raidReserve.findOne({ where: { signupID: signup.id, raidID: raid.id }, order: [['updatedAt', 'DESC']], include: includes });
+            let includes = [
+                {model: client.models.reserveItem, as: 'item', foreignKey: 'reserveItemID'}
+            ];
+            let reserve = await client.models.raidReserve.findOne({ where: { signupID: signup.id, raidID: raid.id }, order: [['updatedAt', 'DESC']], include: includes });
             return {
                 result: 1, 
                 data: {
@@ -124,17 +127,14 @@ module.exports = {
         }
         return parts;
     },
-    findAltSignup: (client, raidID, alts) => {
-        let promise = new Promise((resolve, reject) => {
-            alts.forEach((alt) => {
-                signup = client.reserves.findSignup(client, raidID, alt.name);
-                if (signup) {
-                    resolve(signup);
-                }
-            });
-            resolve(null);
-        });   
-        return promise;
+    findAltSignup: async (client, raidID, alts) => {
+        for (const alt of alts) {
+            let signup = await client.reserves.findSignup(client, raidID, alt.name);
+            if (signup) {
+                return signup;
+            }
+        }
+        return null;
     },
     findSignup: (client, raidID, player) => {
         let promise = new Promise((resolve, reject) => {
@@ -162,55 +162,40 @@ module.exports = {
     },
     signupReserve: async (client, signupID, raid, item, memberID) => {
         let raidKeys = await client.reserves.itemRaidKeys(client, raid);
-        let promise = new Promise((resolve, reject) => {
-            let whereClause;
-            if (Number.isInteger(item)) {
-                whereClause = {'id': item, 'raid': {[Op.in]: raidKeys}};
-            } else {
-                whereClause = client.reserves.generateWhere(raidKeys, item, false);
-            }
-    
-            client.models.reserveItem.findOne({ where: whereClause }).then(async (reserveItem) => {
-                
-                if (reserveItem) {
-                    record = {
-                        raidID: raid.id,
-                        reserveItemID: reserveItem.id,
-                        signupID: signupID,
-                        memberID: memberID
-                    };
-                    includes = [
-                        {model: client.models.reserveItem, as: 'item', foreignKey: 'reserveItemID'}
-                    ];
-                    
-    
-                    // Check if the player already has an existing reserve
-                    client.models.raidReserve.findAll({ where: { signupID: signupID, raidID: raid.id }, order: [['updatedAt', 'ASC']], include: includes }).then(async (raidReserves) => {
-                        
-                        // Check if the player already has a reserve on this item
-                        let reserveExists = await client.models.raidReserve.findOne({ where: record });
-                        if (reserveExists) { 
-                            return resolve(true); 
-                        }
-    
-                        let reserveLimit = raid.reserveLimit ? raid.reserveLimit : 1;
-                        if (raidReserves.length >= reserveLimit) {
-                            let raidReserve = raidReserves[0];
-                            await client.models.raidReserve.update({ reserveItemID: reserveItem.id, memberID: memberID }, { where: { id: raidReserve.id } });
-                            return resolve(true);
-                        } else {
-                            client.models.raidReserve.create(record).then((record) => {
-                                return resolve(true);
-                            });
-                        }
-                    });
-                } else {
-                    return resolve(false);
-                }
-            });
-        });
-    
-        return promise;
+        let whereClause;
+        if (Number.isInteger(item)) {
+            whereClause = {'id': item, 'raid': {[Op.in]: raidKeys}};
+        } else {
+            whereClause = client.reserves.generateWhere(raidKeys, item, false);
+        }
+
+        let reserveItem = await client.models.reserveItem.findOne({ where: whereClause });
+        if (!reserveItem) {
+            return false;
+        }
+
+        let record = {
+            raidID: raid.id,
+            reserveItemID: reserveItem.id,
+            signupID: signupID,
+            memberID: memberID
+        };
+
+        // Check if the player already has a reserve on this item
+        let reserveExists = await client.models.raidReserve.findOne({ where: record });
+        if (reserveExists) {
+            return true;
+        }
+
+        // At the limit, the oldest reserve is replaced
+        let raidReserves = await client.models.raidReserve.findAll({ where: { signupID: signupID, raidID: raid.id }, order: [['updatedAt', 'ASC']] });
+        let reserveLimit = raid.reserveLimit ? raid.reserveLimit : 1;
+        if (raidReserves.length >= reserveLimit) {
+            await client.models.raidReserve.update({ reserveItemID: reserveItem.id, memberID: memberID }, { where: { id: raidReserves[0].id } });
+        } else {
+            await client.models.raidReserve.create(record);
+        }
+        return true;
     },
     // Gargul (WoW addon) soft-reserve import: base64(zlib(JSON)), the same format as softres.it's
     // "Gargul Export" button.  Gargul looks classes up in lowercase by full name.
