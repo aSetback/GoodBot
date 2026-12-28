@@ -5,7 +5,7 @@
     "discord.js": "^14.28.1",
     "google-auth-library": "^10.9.1",
     "google-spreadsheet": "5.0.1",
-    "mariadb": "3.4.8",
+    "mariadb": "3.4.9",
     "node-fetch": "^2.6.1",
     "sequelize": "^6.37.5"
   },
