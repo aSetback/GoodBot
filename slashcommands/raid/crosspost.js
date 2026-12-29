@@ -67,6 +67,12 @@ exports.run = async (client, interaction) => {
 
 	let raidDate = new Date(raid.date);
 	raid.dateString = raidDate.toLocaleString('en-us', { month: 'short', timeZone: 'UTC' }) + "-" + raidDate.getUTCDate();
-    let crosspostChannel = await client.raid.createRaidChannel(client, interaction, discordCategory, raid, crosspostGuild);
+    let crosspostChannel;
+    try {
+        crosspostChannel = await client.raid.createRaidChannel(client, interaction, discordCategory, raid, crosspostGuild);
+    } catch (error) {
+        console.error('Could not crosspost raid:', error);
+        return interaction.reply({ephemeral: true, content: client.raid.createErrorMessage(error, crosspostGuild)});
+    }
     return interaction.reply({ephemeral: true, content: "Your raid has been crossposted successfully.  Crossposted channel: https://discord.com/channels/" + crosspostGuild.id + "/" + crosspostChannel.id});
 }

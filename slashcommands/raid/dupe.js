@@ -58,7 +58,13 @@ exports.run = async (client, interaction) => {
         }
         delete raid.dataValues.id;
 
-        let dupeChannel = await client.raid.createRaidChannel(client, interaction, discordCategory, raid);
+        let dupeChannel;
+        try {
+            dupeChannel = await client.raid.createRaidChannel(client, interaction, discordCategory, raid);
+        } catch (error) {
+            console.error('Could not dupe raid:', error);
+            return interaction.reply({content: client.raid.createErrorMessage(error, interaction.guild), ephemeral: true, components: []});
+        }
         if (raid.rules) {
             await client.models.raidRules.findOne({where: {name: raid.rules, guildID: interaction.guild.id}}).then(async (raidRules) => {
                 if (raidRules) {

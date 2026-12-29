@@ -77,7 +77,7 @@ exports.modalResponse = async (client, interaction) => {
 		categoryParams.faction = raid.faction;
 	}
 	
-	client.models.raidCategory.findOne({ where: categoryParams}).then((raidCategory) => {
+	client.models.raidCategory.findOne({ where: categoryParams}).then(async (raidCategory) => {
 		if (raidCategory) {
 			category = raidCategory.category; 
 		}
@@ -95,9 +95,16 @@ exports.modalResponse = async (client, interaction) => {
 			return interaction.reply('You do not have the manage channels permission for "' + category + '".  Unable to complete command.');
 		}
 
-		client.raid.createRaidChannel(client, interaction, discordCategory, raid, interaction.guild);
+		// Creating the channel can take longer than the 3 seconds Discord allows for a reply
+		await interaction.deferReply({ephemeral: true});
+		try {
+			await client.raid.createRaidChannel(client, interaction, discordCategory, raid, interaction.guild);
+		} catch (error) {
+			console.error('Could not create raid:', error);
+			return interaction.editReply({content: client.raid.createErrorMessage(error, interaction.guild)});
+		}
 		// client.raid.createRaidThread(client, interaction, raid, interaction.guild);
-        interaction.reply({content: 'Raid has been created!', ephemeral: true});
+		return interaction.editReply({content: 'Raid has been created!'});
 	});
 
 }
