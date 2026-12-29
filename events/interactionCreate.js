@@ -52,6 +52,12 @@ module.exports = async (client, interaction) => {
         }
     }
 
+    if (interaction.isAutocomplete()) {
+        const cmd = client.slashCommands.get(interaction.commandName);
+        await cmd.autocomplete(client, interaction);
+        return;
+    }
+
     if (interaction.isCommand()) {
         client.log.write(client, interaction.member, interaction.channel, 'Slash Command: ' + interaction.commandName);
         const cmd = client.slashCommands.get(interaction.commandName);
