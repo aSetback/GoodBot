@@ -9,34 +9,37 @@ const classOptions = [option('Monk'), option('Evoker'), option('Demon Hunter', '
     option('Paladin'), option('Priest'), option('Rogue'), option('Shaman'), option('Warlock'), option('Warrior')];
 const roleOptions = [option('Healer'), option('Tank'), option('Caster'), option('DPS')];
 
-function setup({version = false, main = {id: 1, name: 'Tanky', mainID: null}, nickFails = false} = {}) {
-    const claims = [], replies = [], modals = [], selected = [];
+function setup({version = false, main = {id: 1, name: 'Tanky', mainID: null}, nickFails = false, characters = []} = {}) {
+    const updates = [], claims = [], replies = [], modals = [], selected = [];
     const client = {
         config: {classOptions, roleOptions}, set,
         general: require('../functions/general.js'),
         characterModal: require('../functions/characterModal.js'),
         signups: {...require('../functions/signups.js'), selectAlt: async (c, i, id) => { selected.push(id); }},
         customOptions: {get: async () => version},
+        models: {character: {update: async (values, {where}) => { updates.push({...where, ...values}); }}},
         character: {
+            get: async (c, name) => characters.find(row => row.name == name) || null,
             getMainForMember: async () => main,
             claim: async (c, member, name, values) => { claims.push({name, ...values}); return {id: 9}; }
         },
         log: {write() {}},
-        slashCommands: new Map([['setup', require('../slashcommands/utility/setup.js')]])
+        slashCommands: new Map([['setup', require('../slashcommands/utility/setup.js')], ['set', require('../slashcommands/character/set.js')]])
     };
     const send = async (kind, extra) => {
         await interactionCreate(client, {
             guild: {id: '5'},
             member: {setNickname: async () => { if (nickFails) throw new Error('Missing Permissions'); }},
             isButton: () => kind == 'button', isModalSubmit: () => kind == 'modal', isStringSelectMenu: () => kind == 'select',
-            isAutocomplete: () => false, isCommand: () => false,
+            isAutocomplete: () => false, isCommand: () => kind == 'command',
             reply: async (r) => { replies.push(r); }, showModal: async (m) => { modals.push(m.toJSON()); },
             ...extra
         });
         await new Promise((resolve) => setTimeout(resolve, 10));
     };
     return {
-        claims, replies, modals, selected,
+        set: async (name) => { await send('command', {commandName: 'set', options: {getString: () => name}}); return modals.at(-1); },
+        updates, claims, replies, modals, selected,
         press: async (customId) => { await send('button', {customId}); return modals.at(-1); },
         pick: async (value) => { await send('select', {customId: 'altSelect', values: [value]}); return modals.at(-1); },
         submit: async (modal, name, className, role) => {
@@ -87,7 +90,7 @@ test('new character from a sign-up is saved and selected', async () => {
     assert.deepEqual(s.selected, [9]);
 });
 
-for (const [name, open] of [['main', s => s.press('sc-button-setup-main')], ['alt', s => s.press('sc-button-setup-alt')], ['new', s => s.pick('new')]]) {
+for (const [name, open] of [['main', s => s.press('sc-button-setup-main')], ['alt', s => s.press('sc-button-setup-alt')], ['new', s => s.pick('new')], ['set', s => s.set('anne')]]) {
     test(name + ': a bad combination saves nothing, and Try again reopens the modal filled in', async () => {
         const s = setup();
         const first = await open(s);
@@ -123,4 +126,31 @@ test('classes follow the WoW version, unless it is unknown', async () => {
 test('names', () => {
     for (const name of ['Zug', 'Zug Zugson', 'Ærøskøbing', 'Тест', "Anne-kel'thuzad"]) assert.ok(set.validName(name), name);
     for (const name of ['', 'John7264', 'A | B', 'One Two Three', 'Test_user']) assert.ok(!set.validName(name), name);
+});
+
+test('/set fills in the current class and role, and keeps the owner', async () => {
+    const s = setup({characters: [{id: 3, name: 'Healy', class: 'priest', role: 'healer'}]});
+    const modal = await s.set('healy');
+    const [name, classSelect, roleSelect] = inputs(modal);
+    assert.equal(name.value, 'Healy');
+    assert.deepEqual([...chosen(classSelect), ...chosen(roleSelect)], ['priest', 'healer']);
+    const reply = await s.submit(modal, 'Healy', 'priest', 'caster');
+    assert.deepEqual(s.updates, [{id: 3, class: 'priest', role: 'caster'}]);
+    assert.deepEqual(s.claims, []);
+    assert.match(reply.content, /Healy.*Priest Caster/);
+});
+
+test('/set creates a character that does not exist, with its full hyphenated name', async () => {
+    const s = setup();
+    await s.submit(await s.set('anne-marie'), 'anne-marie', 'mage', 'caster');
+    assert.deepEqual(s.claims, [{name: 'Anne-marie', class: 'mage', role: 'caster'}]);
+    assert.match((await s.submit(await s.set('John7264'), 'John7264', 'mage', 'caster')).content, /not a valid character name/);
+});
+
+test('/set still works for existing characters with odd names, and handles short and long input', async () => {
+    const s = setup({characters: [{id: 4, name: 'John7264', class: 'mage', role: 'dps'}, {id: 5, name: '7', class: null, role: null}]});
+    await s.submit(await s.set('John7264'), 'John7264', 'mage', 'caster');
+    assert.deepEqual(s.updates, [{id: 4, class: 'mage', role: 'caster'}]);
+    assert.equal(inputs(await s.set('7'))[0].min_length, 1);
+    assert.equal(inputs(await s.set('x'.repeat(200)))[0].value.length, 40);
 });

@@ -3,10 +3,12 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle, LabelBuilder, ModalBuilder
 // The character set up modals: a name, plus class and role dropdowns.
 //   main/alt = the buttons in the get-started channel (handled by /setup's modalResponse)
 //   new      = "New Character" in the raid sign-up menu (handled by signups.createAlt)
+//   set      = /set
 const TYPES = {
     main: {modalID: 'sc-modal-setup', title: 'Set up your main', nameID: 'mainName', nameLabel: 'Main Character Name'},
     alt: {modalID: 'sc-modal-setup', title: 'Set up your alt', nameID: 'altName', nameLabel: 'Alt Character Name'},
-    new: {modalID: 'altModal', title: 'Set Up Alt', nameID: 'altName', nameLabel: 'Character Name'}
+    new: {modalID: 'altModal', title: 'Set Up Alt', nameID: 'altName', nameLabel: 'Character Name'},
+    set: {modalID: 'sc-modal-set', title: 'Set class and role', nameID: 'characterName', nameLabel: 'Character Name'}
 };
 
 const MAX_NAME_LENGTH = 40;
@@ -43,11 +45,12 @@ module.exports = {
         let nameInput = new TextInputBuilder()
             .setCustomId(settings.nameID)
             .setStyle(TextInputStyle.Short)
-            .setMinLength(2)
+            // Older characters can have shorter names, and Discord won't open a modal with a value that's too short
+            .setMinLength(type == 'set' ? 1 : 2)
             .setMaxLength(MAX_NAME_LENGTH)
             .setRequired(true);
         if (values.name) {
-            nameInput.setValue(values.name);
+            nameInput.setValue(values.name.slice(0, MAX_NAME_LENGTH));
         }
         let classOptions = await client.characterModal.classOptions(client, interaction.guild);
 
@@ -75,8 +78,8 @@ module.exports = {
         };
     },
     // What's wrong with the submitted character, or false if it's fine
-    getError: (client, values) => {
-        if (!client.set.validName(values.name)) {
+    getError: (client, values, anyName = false) => {
+        if (!anyName && !client.set.validName(values.name)) {
             return '**' + values.name + '** is not a valid character name.  Please use only letters, with a space before a last name.';
         }
         if (!client.set.validCombo(values)) {

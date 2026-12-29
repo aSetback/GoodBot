@@ -1,4 +1,3 @@
-const { ActionRowBuilder , StringSelectMenuBuilder, ModalBuilder, TextInputBuilder } = require("discord.js");
 const { SlashCommandBuilder } = require('@discordjs/builders');
 
 let commandData = new SlashCommandBuilder()
@@ -14,50 +13,30 @@ let commandData = new SlashCommandBuilder()
 exports.data = commandData;
 
 exports.run = async (client, interaction) => {
-
-    let character = interaction.options.getString('character');
-    let input1 = new StringSelectMenuBuilder()
-        .setCustomId('sc-select-set-class-' + character)
-        .setPlaceholder("Select a Class.")
-        .addOptions(client.config.classOptions);
-
-    let input2 = new StringSelectMenuBuilder()
-        .setCustomId('sc-select-set-role-' + character)
-        .setPlaceholder("Select a Role.")
-        .addOptions(client.config.roleOptions);
-   
-
-    let ActionRow1 = new ActionRowBuilder().addComponents(input1);
-    let ActionRow2 = new ActionRowBuilder().addComponents(input2);
-
-    return interaction.reply({content: 'What class and role is ' + client.general.ucfirst(character) + '?', ephemeral: true, components: [ActionRow1, ActionRow2]});
+    let name = client.general.ucfirst(interaction.options.getString('character'));
+    let character = await client.character.get(client, name, interaction.guild.id);
+    return client.characterModal.show(client, interaction, 'set', {
+        name: name,
+        class: character && character.class ? character.class.toLowerCase() : null,
+        role: character && character.role ? character.role.toLowerCase() : null
+    });
 }
 
-exports.selectResponse = async (client, interaction, data) => {
-    let args = {
-        character: data[1],
-        value: interaction.values[0]
-    };
- 
-	const characterName = client.general.ucfirst(args.character);
-	const value = client.general.ucfirst(args.value);
-
-    if (data[0] == 'class') {
-        let characterClass = await client.set.characterClass(client, interaction.guild, interaction.member, characterName, value);
-        if (!characterClass) {
-            return interaction.reply({content: value + ' is not a valid class.', ephemeral: true});
-        }
-
+exports.modalResponse = async (client, interaction) => {
+    let values = client.characterModal.read(client, interaction, 'set');
+    let character = await client.character.get(client, values.name, interaction.guild.id);
+    // Characters from before names were checked can still be changed
+    let error = client.characterModal.getError(client, values, !!character);
+    if (error) {
+        return client.characterModal.replyError(interaction, 'set', values, error);
     }
-     
-    if (data[0] == 'role') {
-        let characterRole = await client.set.characterRole(client, interaction.guild, interaction.member, characterName, value);
-        if (!characterRole) {
-            return interaction.reply({content: value + ' is not a valid role.  Valid roles are caster, dps, tank, healer.', ephemeral: true});
-        }
+
+    if (character) {
+        // memberID is the character's owner - editing someone else's character doesn't take it over
+        await client.models.character.update({class: values.class, role: values.role}, {where: {id: character.id}});
+    } else {
+        await client.character.claim(client, interaction.member, values.name, {class: values.class, role: values.role});
     }
-    
-	// Completed successfully!
-    interaction.reply({content: characterName + ' has been set as a ' + value + '.', ephemeral: true});
+
+    return interaction.reply({content: '**' + values.name + '** has been set as a ' + client.general.ucfirst(values.class) + ' ' + client.general.ucfirst(values.role) + '.', ephemeral: true});
 }
- 
