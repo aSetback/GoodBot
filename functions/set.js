@@ -1,5 +1,39 @@
 const fs = require("fs");
 
+const validCombos = [
+    'warrior-tank',
+    'warrior-dps',
+    'hunter-dps',
+    'rogue-dps',
+    'rogue-tank',
+    'mage-caster',
+    'mage-healer',
+    'warlock-caster',
+    'warlock-tank',
+    'priest-healer',
+    'paladin-healer',
+    'druid-healer',
+    'druid-caster',
+    'druid-dps',
+    'druid-tank',
+    'priest-caster',
+    'paladin-dps',
+    'paladin-tank',
+    'shaman-dps',
+    'shaman-caster',
+    'shaman-healer',
+    'shaman-tank',
+    'dk-dps',
+    'dk-tank',
+    'monk-dps',
+    'monk-tank',
+    'monk-healer',
+    'dh-dps',
+    'dh-tank',
+    'evoker-dps',
+    'evoker-healer'
+];
+
 module.exports = {
     characterClass: async (client, guild, member, characterName, className) => {
         const validClasses = ['priest', 'paladin', 'druid', 'warrior', 'rogue', 'hunter', 'mage', 'warlock', 'shaman', 'dk', 'monk', 'dh', 'evoker'];
@@ -110,49 +144,15 @@ module.exports = {
         }
         return false;
     },
-    validName: (client, guild, player) => {
-        var reg = /^[a-zàâäåªæÆçÇœŒÐéèêëËƒíìîïÏñÑóòôöõºúùûÜýÿß]+$/i;
-        if (!reg.test(player)) {
-            return false;
-        }
-        return true;
+    // One or two words (WoW Forever has last names), optionally with a "-Realm"
+    validName: (name) => {
+        return /^[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*(?: [\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*)?$/u.test(name);
     },
     validCombo: (character) => {
-        const validCombos = [
-            'warrior-tank',
-            'warrior-dps',
-            'hunter-dps',
-            'rogue-dps',
-            'rogue-tank',
-            'mage-caster',
-            'mage-healer',
-            'warlock-caster',
-            'warlock-tank',
-            'priest-healer',
-            'paladin-healer',
-            'druid-healer',
-            'druid-caster',
-            'druid-dps',
-            'druid-tank',
-            'priest-caster',
-            'paladin-dps',
-            'paladin-tank',
-            'shaman-dps',
-            'shaman-caster',
-            'shaman-healer',
-            'shaman-tank',
-            'dk-dps',
-            'dk-tank',
-            'monk-dps',
-            'monk-tank',
-            'monk-healer',
-            'dh-dps',
-            'dh-tank',
-            'evoker-dps',
-            'evoker-healer'
-        ];
-
         let playerCombo = character.class.toLowerCase() + '-' + character.role.toLowerCase();
         return validCombos.includes(playerCombo);
+    },
+    classRoles: (className) => {
+        return validCombos.map(combo => combo.split('-')).filter(combo => combo[0] == className).map(combo => combo[1]);
     }
 }

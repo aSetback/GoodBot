@@ -81,7 +81,7 @@ module.exports = {
 
         // Make sure the name is valid
         let newName = client.general.ucfirst(message.content.trim());
-        if (!client.set.validName(message.guild, newName)) {
+        if (!client.set.validName(newName)) {
             return message.author.send('Unable to set your name.  Please use only letters.');
         }
 
@@ -102,10 +102,9 @@ module.exports = {
         if (factionChannel) {
             hasFaction = client.set.hasFaction(member.guild, member);
         }
-        let validName = client.set.validName(member.guild, member.displayName);
         let hasRole = await client.set.hasRole(client, member.guild, member.displayName);
         let hasClass = await client.set.hasClass(client, member.guild, member.displayName);
-        if (hasFaction && validName && hasRole && hasClass) {
+        if (hasFaction && hasRole && hasClass) {
             client.setup.applyCompleteRole(client, member)
         }
     },

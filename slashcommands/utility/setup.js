@@ -1,5 +1,5 @@
 const Discord = require("discord.js");
-const { ActionRowBuilder , ButtonBuilder, ModalBuilder, TextInputBuilder, StringSelectMenuBuilder, PermissionsBitField, EmbedBuilder } = require("discord.js");
+const { ActionRowBuilder , ButtonBuilder, PermissionsBitField, EmbedBuilder } = require("discord.js");
 const { SlashCommandBuilder } = require('@discordjs/builders');
 
 let commandData = new SlashCommandBuilder()
@@ -64,7 +64,7 @@ exports.run = async (client, interaction) => {
 
     let embed = new EmbedBuilder()
         .setTitle('GoodBot Character Setup')
-        .setDescription('Please click the "Set Up Main" button to get started setting up your first character.\n\nA modal will pop up asking your character\'s name.  Enter it, and press "submit"\n\nThe bot will reply to you asking the character\'s class and role.  Select each of these and your character will be set up.')
+        .setDescription('Please click the "Set Up Main" button to get started setting up your first character.\n\nA form will pop up asking for your character\'s name, class and role.  Fill it in, press "Submit", and your character will be set up.')
         .setColor(0xb00b00)
         .setThumbnail('https://goodbot.me/images/GoodBot.png');
 
@@ -88,68 +88,40 @@ exports.run = async (client, interaction) => {
 
 exports.buttonResponse = async (client, interaction, data) => {
     let type = data.shift();
-    let modal, input1;
-    if (type == "main") {
-        modal = new ModalBuilder()
-            .setCustomId('sc-modal-setup')
-            .setTitle('Set up your main');
-        input1 = new TextInputBuilder()
-            .setCustomId('mainName')
-            .setLabel('Main Character Name')
-            .setRequired(true)
-            .setStyle('Short');
-    } else {
-        modal = new ModalBuilder()
-            .setCustomId('sc-modal-setup')
-            .setTitle('Set up your alt');
-        input1 = new TextInputBuilder()
-            .setCustomId('altName')
-            .setLabel('Alt Character Name')
-            .setRequired(true)
-            .setStyle('Short');
+    if (type == 'retry') {
+        return client.characterModal.retry(client, interaction, data);
     }
-
-    let ActionRow1 = new ActionRowBuilder().addComponents(input1);
-    modal.addComponents([ActionRow1]);
-
-    await interaction.showModal(modal);
+    return client.characterModal.show(client, interaction, type == 'main' ? 'main' : 'alt');
 }
 
 exports.modalResponse = async (client, interaction) => {
-    type = interaction.fields.components[0].components[0].customId;
-    let content = '';
-    if (type == "mainName") {
-        character = client.general.ucfirst(interaction.fields.getTextInputValue('mainName'));
-        await client.character.claim(client, interaction.member, character, {mainID: null});
-        await interaction.member.setNickname(character).catch((e) => {
-            content += "**Please Note:** Goodbot was unable to change your nickname due to permissions - You will need to change your nickname to match your character name manually.\n\n";
-        });
-    } else {
-        character = client.general.ucfirst(interaction.fields.getTextInputValue('altName'));
+    let type = interaction.fields.fields.has('mainName') ? 'main' : 'alt';
+    let values = client.characterModal.read(client, interaction, type);
+    let error = client.characterModal.getError(client, values);
+    if (error) {
+        return client.characterModal.replyError(interaction, type, values, error);
+    }
 
+    let mainID = null;
+    if (type == 'alt') {
         let mainCharacter = await client.character.getMainForMember(client, interaction.member);
         if (!mainCharacter) {
             return interaction.reply({content: 'Please set up your main character first!', ephemeral: true});
         }
-        if (mainCharacter.name == character) {
-            return interaction.reply({content: character + ' is already your main character.', ephemeral: true});
+        if (mainCharacter.name == values.name) {
+            return client.characterModal.replyError(interaction, type, values, values.name + ' is already your main character.');
         }
-
-        await client.character.claim(client, interaction.member, character, {mainID: mainCharacter.id});
+        mainID = mainCharacter.id;
     }
-    let input1 = new StringSelectMenuBuilder()
-        .setCustomId('sc-select-set-class-' + character)
-        .setPlaceholder("Select a Class.")
-        .addOptions(client.config.classOptions);
 
-    let input2 = new StringSelectMenuBuilder()
-        .setCustomId('sc-select-set-role-' + character)
-        .setPlaceholder("Select a Role.")
-        .addOptions(client.config.roleOptions);
-   
+    // Save everything at once, so a character never ends up without a class or role
+    await client.character.claim(client, interaction.member, values.name, {mainID: mainID, class: values.class, role: values.role});
 
-    let ActionRow1 = new ActionRowBuilder().addComponents(input1);
-    let ActionRow2 = new ActionRowBuilder().addComponents(input2);
-    content += 'What class and role is ' + client.general.ucfirst(character) + '?';
-    return interaction.reply({content: content, ephemeral: true, components: [ActionRow1, ActionRow2]});
+    let content = '**' + values.name + '** has been set up as your ' + type + ' (' + client.general.ucfirst(values.class) + ' ' + client.general.ucfirst(values.role) + ').';
+    if (type == 'main') {
+        await interaction.member.setNickname(values.name).catch((e) => {
+            content += "\n\n**Please Note:** Goodbot was unable to change your nickname due to permissions - You will need to change your nickname to match your character name manually.";
+        });
+    }
+    return interaction.reply({content: content, ephemeral: true});
 }

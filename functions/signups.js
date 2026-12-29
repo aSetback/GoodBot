@@ -1,60 +1,27 @@
-const { ActionRowBuilder , StringSelectMenuBuilder, ModalBuilder, TextInputBuilder, SelectInputBuilder } = require("discord.js");
+const { ActionRowBuilder , StringSelectMenuBuilder } = require("discord.js");
 const { Op } = require('sequelize');
 
 module.exports = {
     createAlt: async (client, interaction) => {
-        let charName = interaction.fields.getTextInputValue('altName');
-        let className = interaction.fields.getTextInputValue('className');
-        let roleName = interaction.fields.getTextInputValue('roleName');
-
-        if (charName.length < 3) {
-            return interaction.reply({content: '"' + charName + '" is not a valid character name.', ephemeral: true});
-        }
-
-        let characterClass = await client.set.characterClass(client, interaction.guild, interaction.member, charName, className);
-        if (!characterClass) {
-            return interaction.reply({content: className + ' is not a valid class.', ephemeral: true});
-        }
-        
-        let characterRole = await client.set.characterRole(client, interaction.guild, interaction.member, charName, roleName);
-        if (!characterRole) {
-            return interaction.reply({content: roleName + ' is not a valid role.', ephemeral: true});
+        let values = client.characterModal.read(client, interaction, 'new');
+        let error = client.characterModal.getError(client, values);
+        if (error) {
+            return client.characterModal.replyError(interaction, 'new', values, error);
         }
 
         let mainCharacter = await client.character.getMainForMember(client, interaction.member);
         if (!mainCharacter) {
             return interaction.reply({content: 'Please set up your main character first!', ephemeral: true});
         }
-        if (mainCharacter.name == client.general.ucfirst(charName)) {
-            return interaction.reply({content: mainCharacter.name + ' is already your main character.', ephemeral: true});
+        if (mainCharacter.name == values.name) {
+            return client.characterModal.replyError(interaction, 'new', values, mainCharacter.name + ' is already your main character.');
         }
 
-        let altCharacter = await client.character.claim(client, interaction.member, charName, {mainID: mainCharacter.id});
-        client.signups.selectAlt(client, interaction, altCharacter.id);
+        let altCharacter = await client.character.claim(client, interaction.member, values.name, {mainID: mainCharacter.id, class: values.class, role: values.role});
+        return client.signups.selectAlt(client, interaction, altCharacter.id);
     },
     altModal: async (client, interaction) => {
-        let altModal = new ModalBuilder()
-            .setCustomId('altModal')
-            .setTitle('Set Up Alt');
-        let nameInput = new TextInputBuilder()
-            .setCustomId('altName')
-            .setLabel('Character Name')
-            .setStyle('Short');
-        let classInput = new TextInputBuilder()
-            .setCustomId('className')
-            .setLabel('Class')
-            .setStyle('Short');
-        let roleInput = new TextInputBuilder()
-            .setCustomId('roleName')
-            .setLabel('Role (Tank, Healer, Caster, DPS)')
-            .setStyle('Short');
-
-        let ActionRow1 = new ActionRowBuilder().addComponents(nameInput);
-        let ActionRow2 = new ActionRowBuilder().addComponents(classInput);
-        let ActionRow3 = new ActionRowBuilder().addComponents(roleInput);
-        altModal.addComponents([ActionRow1, ActionRow2, ActionRow3]);
-        
-        await interaction.showModal(altModal);
+        await client.characterModal.show(client, interaction, 'new');
     },
     selectAlt: async (client, interaction, altID) => {
         let main = await client.character.getMainForMember(client, interaction.member);
@@ -208,12 +175,6 @@ module.exports = {
         // Check to make sure class & role is set
         character = await client.character.get(client, characterName, interaction.guild.id);
         
-        // Check if the player is valid
-        if (!client.set.validName(characterName)) {
-            let playerMessage = 'Unable to sign up "' + characterName + '" for this raid.  Please set your in-game name using +nick first.';
-            return {result: -1, msg: playerMessage};
-        }
-
         // Verify character exists
         if (!character) {
             let playerMessage = 'You have not set up a character yet -- please use the get-started-goodbot channel.';
