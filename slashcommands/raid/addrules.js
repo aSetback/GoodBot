@@ -15,11 +15,14 @@ exports.run = async (client, interaction) => {
         .setCustomId('name')
         .setLabel('Rules Name')
         .setRequired(true)
+        .setMaxLength(255)
         .setStyle('Short');
     let input2 = new TextInputBuilder()
         .setCustomId('rules')
         .setLabel('Rules')
         .setRequired(true)
+        // They are posted as one message, which Discord limits to 2000 characters
+        .setMaxLength(2000)
         .setStyle('Paragraph');  
 
     let ActionRow1 = new ActionRowBuilder().addComponents(input1);
@@ -30,22 +33,17 @@ exports.run = async (client, interaction) => {
 }
 
 exports.modalResponse = async (client, interaction) => {
-    let raid = {
-        name: interaction.fields.getTextInputValue('name'),
-        rules: interaction.fields.getTextInputValue('rules')
-    };
+    let name = interaction.fields.getTextInputValue('name').trim();
+    let rules = interaction.fields.getTextInputValue('rules');
+    if (!name) {
+        return interaction.reply({content: 'Please give the rules a name.', ephemeral: true});
+    }
 
-    client.models.raidRules.findOne({where: {name: raid.name, guildID: interaction.guild.id}}).then((raidRules) => {
-        let record = {
-            name: raid.name,
-            rules: raid.rules,
-            guildID: interaction.guild.id
-        };
-        if (raidRules) {
-            client.models.raidRules.update(record, {where: {id: raidRules.id}});
-        } else {
-            client.models.raidRules.create(record);
-        }
-        interaction.reply('Rules "' + raid.name + '" has been updated.');
-    });
+    try {
+        await client.raidRules.save(client, interaction.guild.id, name, rules, interaction.member);
+    } catch (error) {
+        console.error('Could not save rules:', error);
+        return interaction.reply({content: 'Rules "' + name + '" could not be saved.', ephemeral: true});
+    }
+    return interaction.reply('Rules "' + name + '" has been updated.');
 }

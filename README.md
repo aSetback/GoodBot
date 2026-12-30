@@ -195,6 +195,9 @@
   Post a named rule set to the current channel.
 ```
 
+Rule sets can also be added, edited and deleted on the website, under Guild setup > Raid rules.
+It keeps every version of a rule set, whichever way it was changed, and can bring back an old one.
+
 ## Pings
 ```
 /ping <type> [channel]
